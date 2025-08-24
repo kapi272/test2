@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>File Encryption App</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .form-group { margin: 20px 0; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input, textarea { width: 100%; padding: 10px; margin-bottom: 10px; }
+        button { background: #007bff; color: white; padding: 10px 20px; border: none; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .message { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Secure File Encryption & Decryption</h1>
+        
+        <h2>Encrypt File</h2>
+        <form id="encryptForm">
+            <div class="form-group">
+                <label>Select File:</label>
+                <input type="file" id="encryptFile" required>
+            </div>
+            <div class="form-group">
+                <label>Password:</label>
+                <input type="password" id="encryptPassword" required>
+            </div>
+            <button type="submit">Encrypt File</button>
+        </form>
+
+        <h2>Decrypt File</h2>
+        <form id="decryptForm">
+            <div class="form-group">
+                <label>Select Encrypted File:</label>
+                <input type="file" id="decryptFile" accept=".enc" required>
+            </div>
+            <div class="form-group">
+                <label>Password:</label>
+                <input type="password" id="decryptPassword" required>
+            </div>
+            <button type="submit">Decrypt File</button>
+        </form>
+
+        <h2>Generate RSA Keys</h2>
+        <button onclick="generateKeys()">Generate New Key Pair</button>
+        <div id="keysOutput" style="display: none;">
+            <h3>Private Key (Keep Secret!)</h3>
+            <textarea id="privateKey" rows="10" readonly></textarea>
+            <h3>Public Key (Share with Others)</h3>
+            <textarea id="publicKey" rows="10" readonly></textarea>
+        </div>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        document.getElementById('encryptForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            formData.append('file', document.getElementById('encryptFile').files[0]);
+            formData.append('encryption_type', 'symmetric');
+            formData.append('password', document.getElementById('encryptPassword').value);
+
+            try {
+                const response = await fetch('/api/encrypt', { method: 'POST', body: formData });
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = document.getElementById('encryptFile').files[0].name + '.enc';
+                    a.click();
+                    showMessage('File encrypted successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    showMessage('Encryption failed: ' + error.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        });
+
+        document.getElementById('decryptForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const formData = new FormData();
+            formData.append('file', document.getElementById('decryptFile').files[0]);
+            formData.append('decryption_type', 'symmetric');
+            formData.append('password', document.getElementById('decryptPassword').value);
+
+            try {
+                const response = await fetch('/api/decrypt', { method: 'POST', body: formData });
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'decrypted_' + document.getElementById('decryptFile').files[0].name.replace('.enc', '');
+                    a.click();
+                    showMessage('File decrypted successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    showMessage('Decryption failed: ' + error.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        });
+
+        async function generateKeys() {
+            try {
+                const response = await fetch('/api/generate-keys', { method: 'POST' });
+                if (response.ok) {
+                    const data = await response.json();
+                    document.getElementById('privateKey').value = data.private_key;
+                    document.getElementById('publicKey').value = data.public_key;
+                    document.getElementById('keysOutput').style.display = 'block';
+                    showMessage('RSA key pair generated successfully!', 'success');
+                } else {
+                    const error = await response.json();
+                    showMessage('Key generation failed: ' + error.error, 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        }
+
+        function showMessage(text, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = text;
+            messageDiv.className = 'message ' + type;
+            setTimeout(() => messageDiv.textContent = '', 5000);
+        }
+    </script>
+</body>
+</html>
+
